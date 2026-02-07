@@ -1,6 +1,7 @@
 import os
 import time
 import asyncio
+import re
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 from telegram import Bot
@@ -42,8 +43,25 @@ async def send_files():
             await asyncio.sleep(5)  # <-- give OS buffer time
 
             print(f"🚀 Sending file: {filepath}")
-            with open(filepath, 'rb') as f:
-                await bot.send_document(chat_id=TELEGRAM_USER_ID, document=f, filename=os.path.basename(filepath))
+            with open(filepath, 'rb') as f: # open the file
+                file_lower = filepath.lower()
+                
+                #match case doesn't really support regex, so we use ...this
+                match True:
+                    case _ if re.search(r'\.(png|jpg|jpeg|webp|bmp|gif)$', file_lower): #image send_photo
+                        print(f"📸 Detected image file: {filepath}")
+                        await bot.send_photo(
+                            chat_id=TELEGRAM_USER_ID,
+                            photo=f 
+                        )
+
+                    case _: #default send_document
+                        print(f"📄 Detected other document file: {filepath}")
+                        await bot.send_document(
+                            chat_id=TELEGRAM_USER_ID,
+                            document=f,
+                            filename=os.path.basename(filepath)
+                        )
 
             print(f"✅ Sent file: {filepath}")
         except Exception as e:
@@ -80,9 +98,9 @@ async def wait_until_stable(filepath, timeout=10, stable_seconds=2):
 def start_watchdog():
     event_handler = FileHandler()
     observer = Observer()
-    observer.schedule(event_handler, WATCHED_FOLDER, recursive=False)
+    observer.schedule(event_handler, WATCHED_FOLDER, recursive=True) # I want all subfolders!
     observer.start()
-    print(f"👀 Watching folder: {WATCHED_FOLDER}")
+    print(f"👀 Watching folder: {WATCHED_FOLDER} (including subfolders)")
     try:
         while True:
             time.sleep(5)
